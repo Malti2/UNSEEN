@@ -1,0 +1,49 @@
+# fallback falls Unseen.xcodeproj mal zickt:  brew install xcodegen && xcodegen
+# (überschreibt Unseen.xcodeproj)
+name: Unseen
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: de
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Unseen:
+    type: application
+    platform: iOS
+    sources: [Unseen]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.unseen.prototype
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Support/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Unseen
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Für die Echo-Jagd: deine Position bestimmt, wie nah du den Echos bist. Es wird keine Route gespeichert."
+        INFOPLIST_KEY_NSMotionUsageDescription: "Die Kopfbewegung deiner AirPods hält die Klänge an ihrem Platz in der Welt. Bewegungsdaten des iPhones erkennen das Doppelklopfen."
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+  UnseenTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnseenTests]
+    dependencies:
+      - target: Unseen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.unseen.prototype.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Unseen:
+    build:
+      targets:
+        Unseen: all
+        UnseenTests: [test]
+    test:
+      targets: [UnseenTests]

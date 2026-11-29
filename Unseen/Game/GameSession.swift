@@ -1,0 +1,188 @@
+import SwiftUI
+import AVFoundation
+
+@MainActor
+protocol GameMode: AnyObject {
+    var title: String { get }
+    var hud: [String] { get }
+    func start()
+    func tick(dt: Double)
+    func handle(_ input: PocketInput)
+    func setPaused(_ paused: Bool)
+    func stop()
+}
+
+/// eine laufende runde: game-loop, eingaben, pause/safety, pocket-modus
+@MainActor
+final class GameSession: ObservableObject, Identifiable {
+    let id = UUID()
+    let kind: GameKind
+    let simulate: Bool
+
+    @Published private(set) var hud: [String] = []
+    @Published private(set) var paused = false
+    @Published private(set) var simWalking = false
+    @Published private(set) var lastInput: String = ""
+
+    private unowned let app: AppModel
+    private var mode: GameMode?
+    private var timer: Timer?
+    private var lastTick = ProcessInfo.processInfo.systemUptime
+    private var frame = 0
+    private var observers: [NSObjectProtocol] = []
+
+    var title: String { mode?.title ?? (kind == .listen ? "Lauschen" : "Echo-Jagd") }
+
+    init(kind: GameKind, simulate: Bool, app: AppModel) {
+        self.kind = kind
+        self.simulate = simulate
+        self.app = app
+    }
+
+    func start() {
+        let a = app
+        a.audio.start()
+
+        // pocket-modus: bildschirm bleibt an bis der näherungssensor verdeckt ist -> display aus,
+        // app bleibt aktiv (haptik geht weiter), touches durch den stoff werden ignoriert
+        UIApplication.shared.isIdleTimerDisabled = true
+        UIDevice.current.isProximityMonitoringEnabled = true
+        Haptics.prepare()
+
+        a.audio.setAmbience(a.settings.ambience ? a.sounds.wind : nil, volume: kind == .hunt ? 0.12 : 0.2)
+
+        let m: GameMode
+        if kind == .listen {
+            m = ListenGame(app: a)
+        } else {
+            m = HuntGame(app: a, simulate: simulate)
+        }
+        mode = m
+
+        a.pocket.onInput = { [weak self] input in
+            Task { @MainActor in self?.handle(input) }
+        }
+        a.pocket.activate(title: "UNSEEN · \(m.title)",
+                          knockEnabled: a.settings.knockEnabled,
+                          knockThreshold: a.settings.knockThreshold)
+        observe()
+        m.start()
+
+        lastTick = ProcessInfo.processInfo.systemUptime
+        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        hud = m.hud
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+        mode?.stop()
+        mode = nil
+        app.pocket.onInput = nil
+        app.pocket.deactivate()
+        app.speech.stop()
+        app.audio.stopAll()
+        if kind == .hunt { app.location.stop() }
+        UIApplication.shared.isIdleTimerDisabled = false
+        UIDevice.current.isProximityMonitoringEnabled = false
+    }
+
+    // MARK: input
+
+    func handle(_ input: PocketInput) {
+        guard let mode else { return }
+        lastInput = label(input)
+        if paused {
+            // in der pause: 1x oder 3x = weiter, rest ignorieren
+            if input != .doubleTap { togglePause() }
+            return
+        }
+        if input == .tripleTap {
+            togglePause()
+        } else {
+            mode.handle(input)
+        }
+    }
+
+    func togglePause() {
+        paused.toggle()
+        app.audio.setGameMuted(paused)
+        mode?.setPaused(paused)
+        app.audio.playCue(paused ? app.sounds.pauseCue : app.sounds.resumeCue, volume: 0.7)
+        if paused {
+            Haptics.warning()
+            app.speech.say("Pause. Einmal drücken zum Weitermachen.", interrupt: true)
+        } else {
+            Haptics.tick(0.6)
+            app.speech.say("Weiter.", interrupt: true)
+        }
+    }
+
+    private func pauseForSafety() {
+        if !paused { togglePause() }
+    }
+
+    func toggleSimWalk() {
+        guard let h = mode as? HuntGame else { return }
+        h.simWalking.toggle()
+        simWalking = h.simWalking
+    }
+
+    func respawn() {
+        (mode as? HuntGame)?.respawn()
+    }
+
+    // MARK: loop
+
+    private func tick() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let dt = min(0.2, now - lastTick)
+        lastTick = now
+        mode?.tick(dt: dt)
+
+        // ohne airpods-daten kommt keine orientierung vom motion-thread -> hier nachschieben
+        let p = app.pose.snapshot()
+        if !p.headFresh { app.audio.setListenerOrientation(bearing: p.bearing, pitch: 0) }
+
+        frame += 1
+        if frame % 6 == 0, let m = mode { hud = m.hud }
+    }
+
+    private func observe() {
+        let nc = NotificationCenter.default
+        // airpods raus / bluetooth weg -> sofort pause (sonst brüllt es aus dem lautsprecher)
+        observers.append(nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+            Task { @MainActor in self?.pauseForSafety() }
+        })
+        observers.append(nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                if type == .began {
+                    self.pauseForSafety()
+                } else {
+                    self.app.audio.start()
+                    self.app.audio.recover()
+                }
+            }
+        })
+    }
+
+    private func label(_ i: PocketInput) -> String {
+        switch i {
+        case .tap: return "1× gedrückt"
+        case .doubleTap: return "2× gedrückt"
+        case .tripleTap: return "3× gedrückt"
+        case .knock: return "geklopft"
+        }
+    }
+}
