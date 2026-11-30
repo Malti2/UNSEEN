@@ -20,7 +20,7 @@ enum RouteShaper {
     /// schneidet hin-und-zurück-stummel raus (sackgassen, wende an einem wegpunkt).
     /// erkennt: route kommt an denselben punkt zurück und ist dazwischen den weg nur zurückgelaufen.
     /// echte schleifen (um einen block rum) bleiben drin.
-    static func removeSpurs(_ input: [Vec3], tolerance: Double = 15, minSpur: Double = 20,
+    static func removeSpurs(_ input: [Vec3], tolerance: Double = 15, minReach: Double = 25,
                             maxSpurFraction: Double = 0.45) -> [Vec3] {
         var pts = resample(input, spacing: 5)
         guard pts.count > 8 else { return pts }
@@ -36,8 +36,9 @@ enum RouteShaper {
                 var j = n - 1
                 while j > i + 3 {
                     let len = cum[j] - cum[i]
-                    if len >= minSpur, len <= total * maxSpurFraction,
+                    if len >= 2 * minReach, len <= total * maxSpurFraction,
                        dist(pts[i], pts[j]) < tolerance,
+                       reach(pts, i, j) >= minReach,
                        isRetrace(pts, i, j, tolerance) {
                         pts.removeSubrange((i + 1)..<j)
                         changed = true
@@ -126,6 +127,13 @@ enum RouteShaper {
 
     private static func dist(_ a: Vec3, _ b: Vec3) -> Double {
         Vec3(x: a.x - b.x, y: a.y - b.y, z: 0).horizontalLength
+    }
+
+    /// wie weit der abschnitt maximal vom einstiegspunkt weggeht. ecken gehen kaum weg, stummel schon
+    private static func reach(_ p: [Vec3], _ i: Int, _ j: Int) -> Double {
+        var m = 0.0
+        for k in i...j { m = max(m, dist(p[i], p[k])) }
+        return m
     }
 
     /// erste hälfte des abschnitts liegt fast komplett auf der zweiten = zurückgelaufen
