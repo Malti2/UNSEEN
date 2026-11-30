@@ -27,16 +27,11 @@ enum WalkGuidance: String, CaseIterable, Identifiable {
 }
 
 struct WalkRoute {
-    struct Cue {
-        var coordinate: CLLocationCoordinate2D
-        var approxDistance: Double
-        var text: String
-    }
-
     var start: CLLocationCoordinate2D
     var coordinates: [CLLocationCoordinate2D]
-    var cues: [Cue]
     var distance: Double
+    var overlap: Double      // anteil doppelt gelaufener strecke
+    var turnCount: Int
 
     var minutes: Double { distance / WalkPlanner.speed / 60 }
 }
@@ -55,8 +50,9 @@ enum WalkPlannerError: LocalizedError {
 }
 
 /// baut einen rundweg ab startpunkt mit MapKit-fußgängerrouting.
-/// idee: kreis durch den startpunkt, 3 wegpunkte drauf, 4 teilstrecken routen lassen.
-/// passt die länge nicht, wird der radius skaliert und neu gerechnet.
+/// - kreis durch den startpunkt, 3 wegpunkte drauf, 4 teilstrecken (parallel) routen
+/// - sackgassen-stummel rausschneiden (hin, wenden, zurück)
+/// - bis zu 3 richtungen probieren, bewertet nach längenfehler + doppelt gelaufener strecke
 @MainActor
 enum WalkPlanner {
     nonisolated static let speed = 1.25     // m/s, gemütlich spazieren (~4,5 km/h)
@@ -64,30 +60,26 @@ enum WalkPlanner {
 
     static func plan(from start: CLLocationCoordinate2D, minutes: Double) async throws -> WalkRoute {
         let target = minutes * 60 * speed
-        // umfang eines eingeschriebenen quadrats = 4·√2·r
-        var radius = target / (detour * 4 * 2.0.squareRoot())
-        var direction = Double.random(in: 0..<(2 * .pi))
+        let baseDir = Double.random(in: 0..<(2 * .pi))
         let clockwise = Bool.random()
-        var best: WalkRoute?
+        var best: (route: WalkRoute, score: Double)?
 
-        for _ in 0..<4 {
-            do {
-                let r = try await loop(from: start, radius: radius, direction: direction, clockwise: clockwise)
-                if let b = best {
-                    if abs(r.distance - target) < abs(b.distance - target) { best = r }
-                } else {
-                    best = r
-                }
-                let ratio = r.distance / max(1, target)
-                if abs(ratio - 1) < 0.12 { break }
-                radius *= Geo.clamp(1 / ratio, 0.5, 2)
-            } catch {
-                // wegpunkt im see o.ä. -> andere richtung probieren
-                direction += Geo.rad(70)
+        directions: for attempt in 0..<3 {
+            let dir = baseDir + Double(attempt) * 2 * .pi / 3
+            // umfang eines eingeschriebenen quadrats = 4·√2·r
+            var radius = target / (detour * 4 * 2.0.squareRoot())
+            for _ in 0..<2 {
+                guard let r = try? await loop(from: start, radius: radius, direction: dir, clockwise: clockwise) else { break }
+                let lenErr = abs(r.distance / target - 1)
+                let score = lenErr + 1.5 * r.overlap
+                if best == nil || score < best!.score { best = (r, score) }
+                if lenErr < 0.15 && r.overlap < 0.12 { break directions }   // gut genug
+                if lenErr < 0.15 { break }                                  // länge passt, aber zu viel doppelt -> andere richtung
+                radius *= Geo.clamp(target / max(1, r.distance), 0.5, 2)
             }
         }
         guard let best else { throw WalkPlannerError.noRoute }
-        return best
+        return best.route
     }
 
     private static func loop(from start: CLLocationCoordinate2D, radius: Double,
@@ -95,45 +87,43 @@ enum WalkPlanner {
         let center = Geo.direction(bearing: direction) * radius
         let back = direction + .pi
         let sign: Double = clockwise ? 1 : -1
-        var waypoints = [start]
+        var w = [start]
         for k in 1...3 {
             let p = center + Geo.direction(bearing: back + sign * Double(k) * .pi / 2) * radius
-            waypoints.append(offset(start, by: p))
+            w.append(offset(start, by: p))
         }
-        waypoints.append(start)
+        w.append(start)
+
+        async let l0 = legCoordinates(w[0], w[1])
+        async let l1 = legCoordinates(w[1], w[2])
+        async let l2 = legCoordinates(w[2], w[3])
+        async let l3 = legCoordinates(w[3], w[4])
+        let legs = try await [l0, l1, l2, l3]
 
         var coords: [CLLocationCoordinate2D] = []
-        var cues: [WalkRoute.Cue] = []
-        var total = 0.0
+        for l in legs { coords.append(contentsOf: coords.isEmpty ? l : Array(l.dropFirst())) }
 
-        for i in 0..<(waypoints.count - 1) {
-            let route = try await leg(from: waypoints[i], to: waypoints[i + 1])
-            let pts = route.polyline.allCoordinates
-            coords.append(contentsOf: coords.isEmpty ? pts : Array(pts.dropFirst()))
-
-            var stepOffset = total
-            let steps = route.steps
-            for (j, step) in steps.enumerated() {
-                defer { stepOffset += step.distance }
-                let text = step.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
-                // letzter step jeder teilstrecke ist "ziel erreicht" am wegpunkt -> weg damit
-                guard !text.isEmpty, j < steps.count - 1 else { continue }
-                guard let first = step.polyline.allCoordinates.first else { continue }
-                cues.append(WalkRoute.Cue(coordinate: first, approxDistance: stepOffset, text: text))
-            }
-            total += route.distance
+        let enu = coords.map {
+            Geo.enu(lat: $0.latitude, lon: $0.longitude, originLat: start.latitude, originLon: start.longitude)
         }
-        return WalkRoute(start: start, coordinates: coords, cues: cues, distance: total)
+        let line = RouteLine(points: RouteShaper.removeSpurs(enu))
+        return WalkRoute(
+            start: start,
+            coordinates: line.points.map { offset(start, by: $0) },
+            distance: line.length,
+            overlap: RouteShaper.overlapFraction(line.points),
+            turnCount: RouteShaper.turnCues(line).count
+        )
     }
 
-    private static func leg(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) async throws -> MKRoute {
+    private static func legCoordinates(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) async throws -> [CLLocationCoordinate2D] {
         let req = MKDirections.Request()
         req.source = MKMapItem(location: CLLocation(latitude: a.latitude, longitude: a.longitude), address: nil)
         req.destination = MKMapItem(location: CLLocation(latitude: b.latitude, longitude: b.longitude), address: nil)
         req.transportType = .walking
         let resp = try await MKDirections(request: req).calculate()
         guard let r = resp.routes.first else { throw WalkPlannerError.noRoute }
-        return r
+        return r.polyline.allCoordinates
     }
 
     static func offset(_ o: CLLocationCoordinate2D, by v: Vec3) -> CLLocationCoordinate2D {

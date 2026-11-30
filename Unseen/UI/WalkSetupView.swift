@@ -30,7 +30,7 @@ struct WalkSetupView: View {
                             HStack(spacing: 8) {
                                 stat("\(km(r.distance)) km", "point.topleft.down.to.point.bottomright.curvepath")
                                 stat("\(Int(r.minutes.rounded())) min", "clock")
-                                stat("\(r.cues.count) Ansagen", "arrow.triangle.turn.up.right.diamond")
+                                stat("\(r.turnCount) Abzweige", "arrow.triangle.turn.up.right.diamond")
                             }
                         }
                     }

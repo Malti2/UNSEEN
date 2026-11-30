@@ -31,6 +31,7 @@ final class WalkGame: GameMode {
     private var aligner = CourseAligner()
     private var aligning = false
     private var doneAt: TimeInterval?
+    private var saidStart = false
 
     // simulation
     private var simS = 0.0
@@ -49,13 +50,8 @@ final class WalkGame: GameMode {
         }
         let line = RouteLine(points: pts)
         self.line = line
-        // mapkit-abzweigungen auf unsere linie projizieren
-        let cues = config.route.cues.map { c -> RouteCue in
-            let p = Geo.enu(lat: c.coordinate.latitude, lon: c.coordinate.longitude,
-                            originLat: o.latitude, originLon: o.longitude)
-            let s = line.project(p, from: c.approxDistance - 80, to: c.approxDistance + 80).s
-            return RouteCue(s: s, text: c.text)
-        }
+        // abbiegungen selbst aus der geometrie, mapkit-texte passen nach dem stummel-schneiden nicht mehr
+        let cues = RouteShaper.turnCues(line)
         tracker = WalkTracker(line: line, cues: cues, almostDoneDistance: 5 * 60 * WalkPlanner.speed)
     }
 
@@ -156,6 +152,13 @@ final class WalkGame: GameMode {
 
         guard !tracker.finished, let b = beacon else { return }
 
+        // einmal am anfang sagen, wohin's losgeht
+        if !saidStart, guidance.usesVoice, t - startedAt > 2, !app.speech.isSpeaking {
+            saidStart = true
+            let rel = Geo.bearing(from: listener, to: tracker.carrot(ahead: 25)) - app.pose.snapshot().bearing
+            app.speech.say("Los geht's. Der Weg startet \(Geo.describe(relative: rel)).")
+        }
+
         // leit-klang: auf dem weg ein stück voraus, daneben am wiedereinstieg.
         // beim verkehrt-herum-laufen liegt "voraus" hinter einem -> klang kommt von hinten
         let lost = tracker.offRoute || tracker.wrongWay
@@ -207,7 +210,7 @@ final class WalkGame: GameMode {
         }
         var text = "Noch etwa \(remainingMinutes) Minuten, \(Geo.spokenDistance(tracker.remaining))."
         if let c = tracker.nextCue, c.distance < 400 {
-            text += " Als Nächstes in \(Geo.spokenDistance(c.distance)): \(c.text)"
+            text += " Als Nächstes in \(Geo.spokenDistance(c.distance)): \(c.text)."
         } else {
             text += " Erstmal dem Weg folgen."
         }
@@ -261,7 +264,7 @@ final class WalkGame: GameMode {
         switch e {
         case .cue(let text):
             Haptics.tick(0.5)
-            if guidance.usesVoice { app.speech.say(text) }
+            if guidance.usesVoice { app.speech.say("Gleich \(text).") }
         case .offRoute:
             Haptics.warning()
             lastNag = now

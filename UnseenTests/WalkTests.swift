@@ -104,3 +104,42 @@ final class WalkTrackerTests: XCTestCase {
         XCTAssertEqual(t.update(position: .zero, accuracy: 5), [.cue("los")])
     }
 }
+
+final class RouteShaperTests: XCTestCase {
+    func testRemovesDeadEndSpur() {
+        // 100 m nord, 50 m stichweg ost und zurück, dann weiter 100 m nord
+        let pts = [Vec3(x: 0, y: 0, z: 0), Vec3(x: 0, y: 100, z: 0), Vec3(x: 50, y: 100, z: 0),
+                   Vec3(x: 0, y: 100, z: 0), Vec3(x: 0, y: 200, z: 0)]
+        let cleaned = RouteLine(points: RouteShaper.removeSpurs(pts))
+        XCTAssertEqual(cleaned.length, 200, accuracy: 12)
+        XCTAssertLessThan(cleaned.points.map { $0.x }.max() ?? 99, 15)
+    }
+
+    func testKeepsRealLoop() {
+        let sq = [Vec3(x: 0, y: 0, z: 0), Vec3(x: 0, y: 100, z: 0), Vec3(x: 100, y: 100, z: 0),
+                  Vec3(x: 100, y: 0, z: 0), Vec3(x: 0, y: 0, z: 0)]
+        XCTAssertEqual(RouteLine(points: RouteShaper.removeSpurs(sq)).length, 400, accuracy: 6)
+    }
+
+    func testOverlap() {
+        let sq = [Vec3(x: 0, y: 0, z: 0), Vec3(x: 0, y: 200, z: 0), Vec3(x: 200, y: 200, z: 0),
+                  Vec3(x: 200, y: 0, z: 0), Vec3(x: 0, y: 0, z: 0)]
+        XCTAssertLessThan(RouteShaper.overlapFraction(sq), 0.05)
+        // 400 m raus, gleiche strecke zurück
+        let outBack = [Vec3(x: 0, y: 0, z: 0), Vec3(x: 0, y: 400, z: 0), Vec3(x: 0, y: 0, z: 0)]
+        XCTAssertGreaterThan(RouteShaper.overlapFraction(outBack), 0.8)
+    }
+
+    func testTurnCuesOnSquare() {
+        let line = RouteLine(points: [Vec3(x: 0, y: 0, z: 0), Vec3(x: 0, y: 100, z: 0), Vec3(x: 100, y: 100, z: 0),
+                                      Vec3(x: 100, y: 0, z: 0), Vec3(x: 0, y: 0, z: 0)])
+        let cues = RouteShaper.turnCues(line)
+        XCTAssertEqual(cues.map(\.text), ["rechts abbiegen", "rechts abbiegen", "rechts abbiegen"])
+        XCTAssertEqual(cues[0].s, 100, accuracy: 6)
+    }
+
+    func testStraightHasNoCues() {
+        let line = RouteLine(points: [Vec3(x: 0, y: 0, z: 0), Vec3(x: 0, y: 300, z: 0)])
+        XCTAssertTrue(RouteShaper.turnCues(line).isEmpty)
+    }
+}
