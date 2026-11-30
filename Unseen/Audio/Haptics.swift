@@ -19,6 +19,20 @@ enum Haptics {
         rigid.impactOccurred(intensity: CGFloat(Geo.clamp(intensity, 0.05, 1)))
     }
 
+    /// abbiegung fühlbar machen: rechts = zwei kurze, links = ein kräftiger
+    static func turn(right: Bool) {
+        guard enabled else { return }
+        if right {
+            rigid.impactOccurred(intensity: 0.7)
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 160_000_000)
+                rigid.impactOccurred(intensity: 0.7)
+            }
+        } else {
+            rigid.impactOccurred(intensity: 1.0)
+        }
+    }
+
     static func success() {
         guard enabled else { return }
         notifier.notificationOccurred(.success)

@@ -115,7 +115,6 @@ final class AppModel: ObservableObject {
         pose.setPosition(.zero)
         audio.setPosition(v, world: Geo.direction(bearing: p.bearing + .pi / 2) * 2)
         audio.loop(v, buffer: sounds.wisp, volume: 0.9)
-        speech.say("Das Irrlicht sollte jetzt rechts von dir sein. Dreh den Kopf langsam nach rechts, dann wandert es nach vorne. Wandert es stattdessen nach hinten, schalte in den Einstellungen Richtung umkehren ein.")
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 16_000_000_000)
             guard let self else { return }

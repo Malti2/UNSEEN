@@ -98,7 +98,7 @@ enum RouteShaper {
                 j += 1
             }
             if raw[best].s - lastS > 20 {
-                cues.append(RouteCue(s: raw[best].s, text: turnText(raw[best].delta)))
+                cues.append(RouteCue(s: raw[best].s, text: turnText(raw[best].delta), delta: raw[best].delta))
                 lastS = raw[best].s
             }
             i = max(j, i + 1)

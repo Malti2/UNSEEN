@@ -21,6 +21,11 @@ final class SoundBank {
     let beacon: AVAudioPCMBuffer      // weicher leit-klang (spazieren)
     let softError: AVAudioPCMBuffer   // weicher fehlerton, wird räumlich gespielt
     let onTrack: AVAudioPCMBuffer
+    let beaconNotes: [AVAudioPCMBuffer]   // D-dur pentatonik, der leit-klang spielt ne kleine melodie
+    let turnCue: AVAudioPCMBuffer         // doppel-zupfer aus der ecke
+    let milestone: AVAudioPCMBuffer
+    let walkStart: AVAudioPCMBuffer
+    let levelUp: AVAudioPCMBuffer
 
     init(format: AVAudioFormat) {
         let s = Synth(format: format)
@@ -42,6 +47,11 @@ final class SoundBank {
         beacon = s.softPluck(587.33)
         softError = s.softError()
         onTrack = s.softRise()
+        beaconNotes = [587.33, 659.25, 739.99, 880.0, 987.77].map { s.softPluck($0) }
+        turnCue = s.doublePluck(1174.66)
+        milestone = s.arpeggio([587.33, 739.99, 880.0], step: 0.11, decay: 3, length: 1.4)
+        walkStart = s.arpeggio([440, 587.33, 739.99, 880.0], step: 0.09, decay: 3.5, length: 1.3)
+        levelUp = s.arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], step: 0.07, decay: 4, length: 1.2)
     }
 }
 
@@ -261,6 +271,20 @@ struct Synth {
             lp += 0.03 * (nz.next() - lp)
             let tone = sin(Synth.twoPi * f * d) + 0.3 * sin(Synth.twoPi * f * 2 * d)
             return att * exp(-d * 6) * (tone + lp * 1.5)
+        }
+    }
+
+    /// zwei schnelle helle zupfer, klingt nach "hier lang"
+    func doublePluck(_ f: Double) -> AVAudioPCMBuffer {
+        var nz = Noise(seed: 2024)
+        return render(0.6, peak: 0.55, fade: 0.003) { t in
+            var s = 0.0
+            for (st, ff) in [(0.0, f), (0.13, f * 1.25)] where t >= st {
+                let d = t - st
+                s += min(1, d / 0.006) * exp(-d * 9) * (sin(Synth.twoPi * ff * d) + 0.3 * sin(Synth.twoPi * ff * 2 * d))
+                if d < 0.015 { s += nz.next() * exp(-d * 200) * 0.4 }
+            }
+            return s
         }
     }
 

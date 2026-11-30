@@ -88,6 +88,7 @@ struct RouteLine {
 struct RouteCue {
     var s: Double
     var text: String
+    var delta: Double = 0   // abbiegewinkel rad, + = rechts
 }
 
 /// verfolgt den fortschritt auf der route und meldet ereignisse.
@@ -128,6 +129,8 @@ struct WalkTracker {
     }
 
     var remaining: Double { max(0, line.length - maxProgress) }
+
+    var upcoming: RouteCue? { nextCueIndex < cues.count ? cues[nextCueIndex] : nil }
 
     var nextCue: (text: String, distance: Double)? {
         guard nextCueIndex < cues.count else { return nil }

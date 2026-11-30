@@ -68,8 +68,8 @@ final class ListenGame: GameMode {
         app.pose.setPosition(.zero)
         voice = app.audio.acquireVoice()
         startedAt = now
-        app.speech.say("Lauschen. Irgendwo um dich schwirrt ein Irrlicht. Dreh den Kopf, bis es genau vor dir klingt, dann drück einmal auf den AirPod. Das tiefe Fauchen ist ein Schatten. Den lässt du vorbeiziehen.")
-        spawnAt = now + 1.0
+        app.audio.playCue(app.sounds.walkStart, volume: 0.5)
+        spawnAt = now + 1.5
     }
 
     func stop() {
@@ -134,7 +134,6 @@ final class ListenGame: GameMode {
             app.pose.recenter(to: 0)
             app.audio.playCue(app.sounds.confirm)
             Haptics.tick(0.7)
-            app.speech.say("Zentriert.", interrupt: true)
         case .tripleTap:
             break   // macht die session (pause)
         }
@@ -197,7 +196,6 @@ final class ListenGame: GameMode {
             if caughtInRound >= perRound {
                 levelUp()
             } else {
-                if score % 3 == 0 { app.speech.say("\(score).") }
                 spawnAt = now + 1.2
             }
         case .shadow:
@@ -207,7 +205,6 @@ final class ListenGame: GameMode {
             if lives <= 0 {
                 endGame()
             } else {
-                app.speech.say("Autsch, ein Schatten. Noch \(lives) Leben.")
                 spawnAt = now + 1.5
             }
         }
@@ -223,7 +220,6 @@ final class ListenGame: GameMode {
         case .wisp:
             escaped += 1
             app.audio.playCue(app.sounds.fail, volume: 0.35)
-            app.speech.say("Entwischt.")
             spawnAt = now + 1.5
         }
     }
@@ -231,24 +227,24 @@ final class ListenGame: GameMode {
     private func levelUp() {
         level += 1
         caughtInRound = 0
-        var text = "Level \(level)."
-        if level == 3 { text += " Ab jetzt bewegen sich die Irrlichter." }
-        else if level > 3 { text += " Sie werden schneller." }
-        app.speech.say(text)
-        spawnAt = now + 1.5
+        app.audio.playCue(app.sounds.levelUp, volume: 0.7)
+        Haptics.success()
+        spawnAt = now + 1.8
     }
 
     private func endGame() {
         gameOver = true
         let secs = Int(now - startedAt)
-        app.speech.say("Spiel vorbei. \(score) Irrlichter gefangen, Level \(level), in \(secs / 60) Minuten und \(secs % 60) Sekunden. Drück einmal für eine neue Runde.")
+        _ = secs
+        app.audio.playCue(app.sounds.fail, volume: 0.6)
+        app.speech.say("Vorbei. \(score) gefangen.")
     }
 
     private func restart() {
         level = 1; caughtInRound = 0; score = 0; lives = 3; avoided = 0; escaped = 0
         gameOver = false
         startedAt = now
-        app.speech.say("Neue Runde.")
-        spawnAt = now + 1.0
+        app.audio.playCue(app.sounds.walkStart, volume: 0.5)
+        spawnAt = now + 1.5
     }
 }

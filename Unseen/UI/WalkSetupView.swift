@@ -72,7 +72,7 @@ struct WalkSetupView: View {
                         }
                     }
 
-                    Text("Halte beim Tippen auf „Los“ das iPhone vor dich und schau geradeaus – dann richtet sich der Klang direkt richtig aus. Danach ab in die Tasche.")
+                    Text("Halte beim Tippen auf „Los“ das iPhone vor dich und schau geradeaus, dann richtet sich der Klang direkt aus. Danach ab in die Tasche. Abzweigungen spürst du auch: rechts = zweimal kurz, links = einmal kräftig. AirPod 1× = Restzeit, 3× = Pause.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(16)

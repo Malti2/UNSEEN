@@ -26,6 +26,7 @@ final class GameSession: ObservableObject, Identifiable {
     @Published private(set) var simDrift = false
     @Published private(set) var simReverse = false
     @Published private(set) var lastInput: String = ""
+    @Published private(set) var walkState: WalkState?
 
     private unowned let app: AppModel
     private var mode: GameMode?
@@ -88,6 +89,7 @@ final class GameSession: ObservableObject, Identifiable {
         RunLoop.main.add(t, forMode: .common)
         timer = t
         hud = m.hud
+        walkState = (m as? WalkGame)?.state
     }
 
     func stop() {
@@ -128,13 +130,9 @@ final class GameSession: ObservableObject, Identifiable {
         app.audio.setGameMuted(paused)
         mode?.setPaused(paused)
         app.audio.playCue(paused ? app.sounds.pauseCue : app.sounds.resumeCue, volume: 0.7)
-        if paused {
-            Haptics.warning()
-            app.speech.say("Pause. Einmal drücken zum Weitermachen.", interrupt: true)
-        } else {
-            Haptics.tick(0.6)
-            app.speech.say("Weiter.", interrupt: true)
-        }
+        // kein gerede, ton + haptik reichen
+        app.speech.stop()
+        if paused { Haptics.warning() } else { Haptics.tick(0.6) }
     }
 
     private func pauseForSafety() {
@@ -180,7 +178,13 @@ final class GameSession: ObservableObject, Identifiable {
         if !p.headFresh { app.audio.setListenerOrientation(bearing: p.bearing, pitch: 0) }
 
         frame += 1
-        if frame % 6 == 0, let m = mode { hud = m.hud }
+        if frame % 6 == 0, let m = mode {
+            hud = m.hud
+            if let w = m as? WalkGame {
+                let st = w.state
+                if st != walkState { walkState = st }
+            }
+        }
     }
 
     private func observe() {

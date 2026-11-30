@@ -93,6 +93,12 @@ struct HomeView: View {
                     .disabled(app.testRunning)
                 }
             }
+            if app.testRunning {
+                Label("Das Irrlicht steht jetzt rechts von dir. Dreh den Kopf nach rechts – es sollte nach vorne wandern. Wandert es nach hinten: Einstellungen › Richtung umkehren.", systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.mint)
+                    .transition(.opacity)
+            }
         }
     }
 

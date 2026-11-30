@@ -16,9 +16,9 @@ enum WalkGuidance: String, CaseIterable, Identifiable {
 
     var explanation: String {
         switch self {
-        case .voice: return "Eine Navigationsstimme sagt Abzweigungen an und meldet sich, wenn du falsch bist."
-        case .sounds: return "Ein weicher Klang kommt immer aus der Richtung, in die es weitergeht. Bist du falsch, gibt's einen sanften Fehlerton."
-        case .both: return "Leit-Klang aus der richtigen Richtung, dazu Ansagen bei Abzweigungen und Fehlern."
+        case .voice: return "Eine kurze Stimme sagt Abzweigungen an und meldet sich, wenn du falsch bist. Sonst ist Ruhe."
+        case .sounds: return "Eine leise Melodie kommt aus der Richtung, in die es weitergeht. Abzweigungen klingen kurz aus der Ecke. Falsch gelaufen: ein dumpfer Ton von dort, wo der Weg ist."
+        case .both: return "Leit-Melodie aus der richtigen Richtung, dazu kurze Ansagen bei Abzweigungen und Fehlern."
         }
     }
 

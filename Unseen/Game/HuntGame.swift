@@ -86,7 +86,6 @@ final class HuntGame: GameMode {
             app.location.resetOrigin()
             app.location.start()
             lastGPSNag = now
-            app.speech.say("Echo-Jagd. Ich suche GPS, bleib kurz stehen.")
         }
     }
 
@@ -105,7 +104,7 @@ final class HuntGame: GameMode {
         guard state != .waitingForGPS else { return }
         spawnOrbs()
         state = .playing
-        app.speech.say("Neue Echos verteilt.", interrupt: true)
+        app.audio.playCue(app.sounds.walkStart, volume: 0.5)
     }
 
     // MARK: loop
@@ -118,9 +117,7 @@ final class HuntGame: GameMode {
         guard state != .waitingForGPS else {
             if t - lastGPSNag > 20 {
                 lastGPSNag = t
-                if !app.speech.isSpeaking {
-                    app.speech.say("GPS ist noch ungenau. Am besten unter freiem Himmel.")
-                }
+                app.audio.playCue(app.sounds.miss, volume: 0.3)
             }
             return
         }
@@ -183,13 +180,11 @@ final class HuntGame: GameMode {
     private func startAlign() {
         if simulate {
             app.pose.recenter(to: app.pose.snapshot().bearing)
-            app.speech.say("Simulation, Ausrichten nicht nötig.", interrupt: true)
             return
         }
         aligning = true
         aligner.reset()
         app.audio.playCue(app.sounds.confirm)
-        app.speech.say("Ausrichten. Geh ein paar Schritte geradeaus und schau dabei nach vorn.", interrupt: true)
     }
 
     // MARK: gps
@@ -220,13 +215,12 @@ final class HuntGame: GameMode {
             if !gpsBad, let b = badSince, t - b > 4 {
                 gpsBad = true
                 Haptics.warning()
-                app.speech.say("GPS ist gerade ungenau. Die Echos warten auf dich.")
             }
         } else {
             badSince = nil
             if gpsBad {
                 gpsBad = false
-                app.speech.say("GPS wieder gut.")
+                app.audio.playCue(app.sounds.onTrack, volume: 0.4)
             }
         }
 
@@ -242,7 +236,6 @@ final class HuntGame: GameMode {
                     aligner.reset()
                     app.audio.playCue(app.sounds.confirm)
                     Haptics.success()
-                    app.speech.say("Ausgerichtet.")
                 }
             } else if app.settings.courseCorrection {
                 app.pose.nudge(toward: c, gain: 0.04)
@@ -275,13 +268,9 @@ final class HuntGame: GameMode {
         lastWalkPos = p
         state = .playing
         spawnOrbs()
-        var text = "Fünf Echos sind um dich verteilt, bis zu 60 Meter weit. Geh dahin, wo sie klingen. Einmal drücken: Sonar. Zweimal: ausrichten. Dreimal: Pause. Achte auf den Verkehr, nicht auf mich."
-        if !app.compassCalibrated && !simulate {
-            aligning = true
-            text += " Geh zuerst ein paar Schritte geradeaus und schau nach vorn, damit ich mich ausrichten kann."
-        }
-        if simulate { text += " Simulation: tipp auf Gehen, dann läufst du in Blickrichtung." }
-        app.speech.say(text)
+        if !app.compassCalibrated && !simulate { aligning = true }
+        app.audio.playCue(app.sounds.walkStart, volume: 0.6)
+        Haptics.success()
     }
 
     private func spawnOrbs() {
@@ -317,9 +306,9 @@ final class HuntGame: GameMode {
         if left == 0 {
             state = .done
             let secs = Int(now - roundStart)
-            app.speech.say("Alle Echos gefunden! \(secs / 60) Minuten \(secs % 60), ungefähr \(Int(walked)) Meter. Drück einmal für eine neue Runde.")
+            app.speech.say("Alle gefunden. \(secs / 60) Minuten.")
         } else {
-            app.speech.say("Echo gefunden. Noch \(left).")
+            app.speech.say("Noch \(left).")
         }
     }
 
