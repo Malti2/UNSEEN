@@ -6,7 +6,7 @@ Der Prototyp deckt Phase 0/1 aus dem Konzept ab: head-getrackter 3D-Sound, blind
 
 ## Starten
 
-Voraussetzungen: Mac mit Xcode 16+, iPhone mit iOS 17+, AirPods mit Head-Tracking (AirPods Pro, AirPods 3/4, AirPods Max; Beats Fit Pro geht meist auch).
+Voraussetzungen: Mac mit Xcode 27, iPhone mit iOS 27 (UI nutzt Liquid Glass), AirPods mit Head-Tracking (AirPods Pro, AirPods 3/4, AirPods Max; Beats Fit Pro geht meist auch).
 
 1. `Unseen.xcodeproj` öffnen
 2. Target **Unseen** › Signing & Capabilities › Team auswählen (ggf. Bundle-ID `dev.unseen.prototype` auf was Eigenes ändern)
@@ -18,6 +18,13 @@ Falls das Projekt nicht aufgeht: `brew install xcodegen && xcodegen` im Repo-Roo
 Wichtig: Wenn im Kontrollzentrum (Lautstärke lange drücken) „Stereo räumlich“ an ist, für diese App ausschalten. Die App rendert den 3D-Sound selbst, sonst wird doppelt räumlich gerechnet.
 
 ## Spielmodi
+
+**Spazieren** (draußen, Hauptmodus)
+Dauer einstellen (z. B. 20 min), UNSEEN baut über Apples Fußgänger-Routing (MapKit, kein API-Key) eine Runde ab deinem Standort und wieder zurück. Vorschau auf der Karte, „Neue Runde“ würfelt eine andere Richtung. Führung wahlweise:
+- Stimme: Abzweigungen werden angesagt, falsch gelaufen = „Du bist vom Weg abgekommen, der Weg ist links von dir, etwa 30 Meter“ bzw. „Falsche Richtung, dreh bitte um“
+- Klänge: ein weicher Leit-Klang kommt immer ~25 m voraus aus der Wegrichtung. Bist du falsch, wird daraus ein dumpfer, weicher Fehlerton – räumlich aus der Richtung, wo der Weg liegt (läufst du verkehrt herum: von hinten). Wieder richtig = wieder der normale Klang
+- Beides
+1× drücken sagt Restzeit und nächste Abzweigung. Simulation läuft die Runde virtuell ab, mit „Abweichen“ und „Umdrehen“ zum Testen der Fehlerführung.
 
 **Lauschen** (drinnen, im Stehen oder Sitzen, kein GPS)
 Ein Irrlicht – helles Glitzer-Klimpern – schwirrt irgendwo um dich. Kopf drehen, bis es genau vor dir klingt, dann einmal auf den AirPod drücken. Ein leiser Ticker (plus Taptic) wird schneller, je näher du dran bist. Das tiefe Fauchen ist ein Schatten: nicht fangen, vorbeiziehen lassen, sonst kostet es ein Leben. Ab Level 3 bewegen sich die Irrlichter.

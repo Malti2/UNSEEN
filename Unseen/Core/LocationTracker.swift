@@ -16,6 +16,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var lastAccuracy: Double?
     @Published private(set) var phoneHeading: Double?   // rad, oberkante iphone
     @Published private(set) var isRunning = false
+    @Published private(set) var currentCoordinate: CLLocationCoordinate2D?
 
     var onFix: ((LocationFix) -> Void)?
 
@@ -61,12 +62,16 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     func resetOrigin() { origin = nil }
 
+    /// ENU-nullpunkt fest vorgeben (z.b. startpunkt einer geplanten route)
+    func setOrigin(_ c: CLLocationCoordinate2D) { origin = c }
+
     // MARK: delegate
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         for loc in locations {
             guard loc.horizontalAccuracy >= 0, abs(loc.timestamp.timeIntervalSinceNow) < 10 else { continue }
             lastAccuracy = loc.horizontalAccuracy
+            if loc.horizontalAccuracy <= 100 { currentCoordinate = loc.coordinate }
 
             if origin == nil {
                 guard loc.horizontalAccuracy <= 30 else { continue }

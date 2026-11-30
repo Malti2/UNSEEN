@@ -4,6 +4,7 @@ import Combine
 enum GameKind {
     case listen   // lauschen: stehen/sitzen, nur kopf
     case hunt     // echo-jagd: draußen gehen, gps
+    case walk     // spazieren: generierte runde
 }
 
 /// hält alle dienste zusammen. eine instanz für die ganze app
@@ -23,6 +24,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var headingDeg: Double = 0
     @Published var compassCalibrated = false
     @Published private(set) var testRunning = false
+    /// wird nach dem schließen des setup-sheets gestartet (zwei modals gleichzeitig mag swiftui nicht)
+    var pendingWalk: WalkConfig?
 
     private var bag = Set<AnyCancellable>()
     private var refresh: Timer?
@@ -69,11 +72,19 @@ final class AppModel: ObservableObject {
 
     // MARK: spiel
 
-    func startGame(_ kind: GameKind, simulate: Bool) {
+    func startGame(_ kind: GameKind, simulate: Bool, walk: WalkConfig? = nil) {
         session?.stop()
-        let s = GameSession(kind: kind, simulate: simulate, app: self)
+        // beim spazieren hält man das iphone beim starten eh vor sich -> gleich am kompass ausrichten
+        if kind == .walk, !compassCalibrated { calibrateWithCompass() }
+        let s = GameSession(kind: kind, simulate: simulate, walk: walk, app: self)
         session = s
         s.start()
+    }
+
+    func launchPendingWalk() {
+        guard let w = pendingWalk else { return }
+        pendingWalk = nil
+        startGame(.walk, simulate: w.simulate, walk: w)
     }
 
     func endGame() {

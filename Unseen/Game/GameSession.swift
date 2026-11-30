@@ -18,10 +18,13 @@ final class GameSession: ObservableObject, Identifiable {
     let id = UUID()
     let kind: GameKind
     let simulate: Bool
+    let walk: WalkConfig?
 
     @Published private(set) var hud: [String] = []
     @Published private(set) var paused = false
     @Published private(set) var simWalking = false
+    @Published private(set) var simDrift = false
+    @Published private(set) var simReverse = false
     @Published private(set) var lastInput: String = ""
 
     private unowned let app: AppModel
@@ -31,11 +34,19 @@ final class GameSession: ObservableObject, Identifiable {
     private var frame = 0
     private var observers: [NSObjectProtocol] = []
 
-    var title: String { mode?.title ?? (kind == .listen ? "Lauschen" : "Echo-Jagd") }
+    var title: String {
+        if let m = mode { return m.title }
+        switch kind {
+        case .listen: return "Lauschen"
+        case .hunt: return "Echo-Jagd"
+        case .walk: return "Spazieren"
+        }
+    }
 
-    init(kind: GameKind, simulate: Bool, app: AppModel) {
+    init(kind: GameKind, simulate: Bool, walk: WalkConfig? = nil, app: AppModel) {
         self.kind = kind
         self.simulate = simulate
+        self.walk = walk
         self.app = app
     }
 
@@ -49,13 +60,15 @@ final class GameSession: ObservableObject, Identifiable {
         UIDevice.current.isProximityMonitoringEnabled = true
         Haptics.prepare()
 
-        a.audio.setAmbience(a.settings.ambience ? a.sounds.wind : nil, volume: kind == .hunt ? 0.12 : 0.2)
+        a.audio.setAmbience(a.settings.ambience ? a.sounds.wind : nil, volume: kind == .listen ? 0.2 : 0.1)
 
         let m: GameMode
-        if kind == .listen {
-            m = ListenGame(app: a)
-        } else {
+        if kind == .walk, let w = walk {
+            m = WalkGame(app: a, config: w)
+        } else if kind == .hunt {
             m = HuntGame(app: a, simulate: simulate)
+        } else {
+            m = ListenGame(app: a)
         }
         mode = m
 
@@ -88,7 +101,7 @@ final class GameSession: ObservableObject, Identifiable {
         app.pocket.deactivate()
         app.speech.stop()
         app.audio.stopAll()
-        if kind == .hunt { app.location.stop() }
+        if kind != .listen { app.location.stop() }
         UIApplication.shared.isIdleTimerDisabled = false
         UIDevice.current.isProximityMonitoringEnabled = false
     }
@@ -129,9 +142,25 @@ final class GameSession: ObservableObject, Identifiable {
     }
 
     func toggleSimWalk() {
-        guard let h = mode as? HuntGame else { return }
-        h.simWalking.toggle()
-        simWalking = h.simWalking
+        if let h = mode as? HuntGame {
+            h.simWalking.toggle()
+            simWalking = h.simWalking
+        } else if let w = mode as? WalkGame {
+            w.simWalking.toggle()
+            simWalking = w.simWalking
+        }
+    }
+
+    func toggleSimDrift() {
+        guard let w = mode as? WalkGame else { return }
+        w.simDrift.toggle()
+        simDrift = w.simDrift
+    }
+
+    func toggleSimReverse() {
+        guard let w = mode as? WalkGame else { return }
+        w.simReverse.toggle()
+        simReverse = w.simReverse
     }
 
     func respawn() {

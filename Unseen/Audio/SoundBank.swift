@@ -18,6 +18,9 @@ final class SoundBank {
     let resumeCue: AVAudioPCMBuffer
     let wind: AVAudioPCMBuffer
     let orbChimes: [AVAudioPCMBuffer]
+    let beacon: AVAudioPCMBuffer      // weicher leit-klang (spazieren)
+    let softError: AVAudioPCMBuffer   // weicher fehlerton, wird räumlich gespielt
+    let onTrack: AVAudioPCMBuffer
 
     init(format: AVAudioFormat) {
         let s = Synth(format: format)
@@ -36,6 +39,9 @@ final class SoundBank {
         wind = s.wind()
         // G4 C5 E5 G5 B5 - gut unterscheidbar
         orbChimes = [392.0, 523.25, 659.25, 783.99, 987.77].map { s.chime($0) }
+        beacon = s.softPluck(587.33)
+        softError = s.softError()
+        onTrack = s.softRise()
     }
 }
 
@@ -232,6 +238,36 @@ struct Synth {
             let d = t < 0.14 ? t : t - 0.15
             guard d >= 0 else { return 0 }
             return sin(Synth.twoPi * f * d) * exp(-d * 14)
+        }
+    }
+
+    /// weiches holziges zupfen mit etwas luft im anschlag (zum orten)
+    func softPluck(_ f: Double) -> AVAudioPCMBuffer {
+        var nz = Noise(seed: UInt64(f * 77))
+        return render(0.8, peak: 0.55, fade: 0.003) { t in
+            let att = min(1, t / 0.012)
+            let tone = sin(Synth.twoPi * f * t) + 0.4 * sin(Synth.twoPi * f * 1.5 * t) + 0.15 * sin(Synth.twoPi * f * 2 * t)
+            return att * exp(-t * 5) * tone + nz.next() * exp(-t * 110) * 0.15
+        }
+    }
+
+    /// dumpf und weich, zwei absteigende töne. kein alarm, eher "hmm, nee"
+    func softError() -> AVAudioPCMBuffer {
+        var nz = Noise(seed: 31)
+        var lp = 0.0
+        return render(0.75, peak: 0.5, fade: 0.005) { t in
+            let (f, d): (Double, Double) = t < 0.3 ? (330, t) : (262, t - 0.3)
+            let att = min(1, d / 0.02)
+            lp += 0.03 * (nz.next() - lp)
+            let tone = sin(Synth.twoPi * f * d) + 0.3 * sin(Synth.twoPi * f * 2 * d)
+            return att * exp(-d * 6) * (tone + lp * 1.5)
+        }
+    }
+
+    func softRise() -> AVAudioPCMBuffer {
+        render(0.45, peak: 0.45) { t in
+            let (f, d): (Double, Double) = t < 0.16 ? (440, t) : (587.33, t - 0.16)
+            return min(1, d / 0.01) * exp(-d * 8) * sin(Synth.twoPi * f * d)
         }
     }
 

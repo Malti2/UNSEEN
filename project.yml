@@ -3,7 +3,7 @@
 name: Unseen
 options:
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "27.0"
   developmentLanguage: de
 settings:
   base:

@@ -46,6 +46,9 @@ struct SettingsView: View {
                     Text("Gleicht Drift der AirPods langsam aus. Annahme: beim Gehen schaust du im Schnitt nach vorn.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
+            .tint(.mint)
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -65,9 +68,11 @@ struct CalibrationView: View {
         NavigationStack {
             VStack(spacing: 24) {
                 Image(systemName: "iphone.gen3")
-                    .font(.system(size: 64))
+                    .font(.system(size: 56, weight: .light))
                     .rotationEffect(.degrees(-(Geo.deg(app.location.phoneHeading ?? 0))))
                     .foregroundStyle(.mint)
+                    .frame(width: 140, height: 140)
+                    .glassEffect(.regular, in: .circle)
                 Text(headingText)
                     .font(.system(.title, design: .monospaced).bold())
                 Text("Halte das iPhone flach vor dir, Oberkante zeigt nach vorn. Schau mit dem Kopf in dieselbe Richtung, dann tippen.")
@@ -85,6 +90,8 @@ struct CalibrationView: View {
                 Spacer()
             }
             .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AppBackground())
             .navigationTitle("Kompass-Ausrichtung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
