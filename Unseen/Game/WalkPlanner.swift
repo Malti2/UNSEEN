@@ -59,8 +59,8 @@ enum WalkPlannerError: LocalizedError {
 /// passt die länge nicht, wird der radius skaliert und neu gerechnet.
 @MainActor
 enum WalkPlanner {
-    static let speed = 1.25     // m/s, gemütlich spazieren (~4,5 km/h)
-    static let detour = 1.3     // echte wege sind länger als luftlinie
+    nonisolated static let speed = 1.25     // m/s, gemütlich spazieren (~4,5 km/h)
+    nonisolated static let detour = 1.3     // echte wege sind länger als luftlinie
 
     static func plan(from start: CLLocationCoordinate2D, minutes: Double) async throws -> WalkRoute {
         let target = minutes * 60 * speed
@@ -128,8 +128,8 @@ enum WalkPlanner {
 
     private static func leg(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) async throws -> MKRoute {
         let req = MKDirections.Request()
-        req.source = MKMapItem(placemark: MKPlacemark(coordinate: a))
-        req.destination = MKMapItem(placemark: MKPlacemark(coordinate: b))
+        req.source = MKMapItem(location: CLLocation(latitude: a.latitude, longitude: a.longitude), address: nil)
+        req.destination = MKMapItem(location: CLLocation(latitude: b.latitude, longitude: b.longitude), address: nil)
         req.transportType = .walking
         let resp = try await MKDirections(request: req).calculate()
         guard let r = resp.routes.first else { throw WalkPlannerError.noRoute }

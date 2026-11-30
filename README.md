@@ -6,7 +6,7 @@ Der Prototyp deckt Phase 0/1 aus dem Konzept ab: head-getrackter 3D-Sound, blind
 
 ## Starten
 
-Voraussetzungen: Mac mit Xcode 27, iPhone mit iOS 27 (UI nutzt Liquid Glass), AirPods mit Head-Tracking (AirPods Pro, AirPods 3/4, AirPods Max; Beats Fit Pro geht meist auch).
+Voraussetzungen: Mac mit Xcode 26+, iPhone mit iOS 26+ (UI nutzt Liquid Glass), AirPods mit Head-Tracking (AirPods Pro, AirPods 3/4, AirPods Max; Beats Fit Pro geht meist auch).
 
 1. `Unseen.xcodeproj` öffnen
 2. Target **Unseen** › Signing & Capabilities › Team auswählen (ggf. Bundle-ID `dev.unseen.prototype` auf was Eigenes ändern)
