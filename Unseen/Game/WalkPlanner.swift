@@ -93,11 +93,12 @@ enum WalkPlanner {
             w.append(offset(start, by: p))
         }
         w.append(start)
+        let wp = w
 
-        async let l0 = legCoordinates(w[0], w[1])
-        async let l1 = legCoordinates(w[1], w[2])
-        async let l2 = legCoordinates(w[2], w[3])
-        async let l3 = legCoordinates(w[3], w[4])
+        async let l0 = legCoordinates(wp[0], wp[1])
+        async let l1 = legCoordinates(wp[1], wp[2])
+        async let l2 = legCoordinates(wp[2], wp[3])
+        async let l3 = legCoordinates(wp[3], wp[4])
         let legs = try await [l0, l1, l2, l3]
 
         var coords: [CLLocationCoordinate2D] = []
