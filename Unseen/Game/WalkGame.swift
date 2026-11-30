@@ -45,7 +45,8 @@ final class WalkGame: GameMode {
     private var pausedTotal: TimeInterval = 0
     private var paused = false
     private var nextPing: TimeInterval = 0
-    private var beaconStep = 0
+    private var walker = MelodyWalker()
+    private var keyIndex = 0
     private var lastNag: TimeInterval = 0
     private var aligner = CourseAligner()
     private var aligning = false
@@ -59,8 +60,6 @@ final class WalkGame: GameMode {
     private var simLateral = 0.0
     private var simFixAt: TimeInterval = 0
 
-    // melodie für den leit-klang: index in sounds.beaconNotes
-    private let melody = [0, 2, 1, 3, 2, 4, 3, 1]
 
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     private var guidance: WalkGuidance { config.guidance }
@@ -197,13 +196,15 @@ final class WalkGame: GameMode {
                 app.audio.trigger(b, buffer: app.sounds.softError, volume: 0.75)
                 nextPing = t + 1.6
             } else {
-                // kleine melodie statt immer derselbe ton, wirkt viel weniger nervig
-                let note = app.sounds.beaconNotes[melody[beaconStep % melody.count]]
-                beaconStep += 1
-                app.audio.trigger(b, buffer: note, volume: 0.65)
-                // auf langen geraden ruhiger, vor abbiegungen dichter
+                // generative melodie, nie zweimal gleich. auf geraden ruhiger, vor abbiegungen dichter
                 let soon = (tracker.nextCue?.distance ?? 999) < 60
-                nextPing = t + (soon ? 1.1 : 1.7)
+                let base = soon ? 1.0 : 1.6
+                let step = walker.next()
+                if let n = step.note {
+                    let keys = app.sounds.beaconKeys[keyIndex % app.sounds.beaconKeys.count]
+                    app.audio.trigger(b, buffer: keys[min(n, keys.count - 1)], volume: app.audio.mixWithOthers ? 0.9 : 0.65)
+                }
+                nextPing = t + base * (step.note == nil && soon ? 0.6 : step.gap)
             }
         }
 
@@ -316,6 +317,7 @@ final class WalkGame: GameMode {
     private func announceTurn(_ cue: RouteCue, text: String) {
         guard cue.s != announcedTurnS else { return }
         announcedTurnS = cue.s
+        keyIndex += 1   // neuer abschnitt, neue tonart
         Haptics.turn(right: cue.delta > 0)
         if guidance.usesSounds, let v = turnVoice {
             app.audio.setPosition(v, world: line.point(at: cue.s))

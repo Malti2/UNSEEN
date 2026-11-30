@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import AVFoundation
 
 /// zeit einstellen, runde generieren, auf der karte anschauen, los
 struct WalkSetupView: View {
@@ -9,6 +10,7 @@ struct WalkSetupView: View {
     @AppStorage("walkMinutes") private var minutes = 20
     @AppStorage("walkGuidance") private var guidanceRaw = WalkGuidance.both.rawValue
     @State private var simulate = false
+    @State private var music = false
     @State private var route: WalkRoute?
     @State private var planning = false
     @State private var errorText: String?
@@ -44,6 +46,13 @@ struct WalkSetupView: View {
                         .tint(.mint)
                         Text(guidance.explanation)
                             .font(.footnote).foregroundStyle(.secondary)
+                        Toggle("Eigene Musik nebenbei", isOn: $music)
+                            .font(.callout)
+                            .tint(.mint)
+                        if music {
+                            Text("UNSEEN mischt sich über deine Musik. Die AirPod-Tasten steuern dann die Musik – Restzeit per Doppelklopfen, Pause über den Screen.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         Toggle("Simulation (Runde virtuell ablaufen)", isOn: $simulate)
                             .font(.callout)
                             .tint(.mint)
@@ -84,7 +93,11 @@ struct WalkSetupView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
             }
-            .onAppear { app.location.start() }
+            .onAppear {
+                app.location.start()
+                // läuft schon musik? dann gleich vorschlagen
+                music = AVAudioSession.sharedInstance().isOtherAudioPlaying
+            }
             .onDisappear {
                 if app.pendingWalk == nil && app.session == nil { app.location.stop() }
             }
@@ -133,7 +146,7 @@ struct WalkSetupView: View {
 
     private func go() {
         guard let r = route else { return }
-        app.pendingWalk = WalkConfig(route: r, guidance: guidance, simulate: simulate)
+        app.pendingWalk = WalkConfig(route: r, guidance: guidance, simulate: simulate, music: music)
         dismiss()
     }
 

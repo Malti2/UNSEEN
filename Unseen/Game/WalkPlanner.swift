@@ -40,6 +40,7 @@ struct WalkConfig {
     var route: WalkRoute
     var guidance: WalkGuidance
     var simulate: Bool
+    var music: Bool = false     // eigene musik läuft mit, wir mischen uns drüber
 }
 
 enum WalkPlannerError: LocalizedError {

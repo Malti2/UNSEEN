@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import CallKit
 
 @MainActor
 protocol GameMode: AnyObject {
@@ -27,6 +28,8 @@ final class GameSession: ObservableObject, Identifiable {
     @Published private(set) var simReverse = false
     @Published private(set) var lastInput: String = ""
     @Published private(set) var walkState: WalkState?
+    /// eigene musik läuft mit, airpod-tasten gehören der musik
+    @Published private(set) var musicMode = false
 
     private unowned let app: AppModel
     private var mode: GameMode?
@@ -53,7 +56,8 @@ final class GameSession: ObservableObject, Identifiable {
 
     func start() {
         let a = app
-        a.audio.start()
+        musicMode = walk?.music ?? false
+        a.audio.start(mixWithOthers: musicMode)
 
         // pocket-modus: bildschirm bleibt an bis der näherungssensor verdeckt ist -> display aus,
         // app bleibt aktiv (haptik geht weiter), touches durch den stoff werden ignoriert
@@ -61,7 +65,7 @@ final class GameSession: ObservableObject, Identifiable {
         UIDevice.current.isProximityMonitoringEnabled = true
         Haptics.prepare()
 
-        a.audio.setAmbience(a.settings.ambience ? a.sounds.wind : nil, volume: kind == .listen ? 0.2 : 0.1)
+        a.audio.setAmbience(a.settings.ambience && !musicMode ? a.sounds.wind : nil, volume: kind == .listen ? 0.2 : 0.1)
 
         let m: GameMode
         if kind == .walk, let w = walk {
@@ -77,6 +81,7 @@ final class GameSession: ObservableObject, Identifiable {
             Task { @MainActor in self?.handle(input) }
         }
         a.pocket.activate(title: "UNSEEN · \(m.title)",
+                          remote: !musicMode,
                           knockEnabled: a.settings.knockEnabled,
                           knockThreshold: a.settings.knockThreshold)
         observe()
@@ -201,13 +206,37 @@ final class GameSession: ObservableObject, Identifiable {
             Task { @MainActor in
                 guard let self else { return }
                 if type == .began {
-                    self.pauseForSafety()
+                    self.handleInterruption()
                 } else {
                     self.app.audio.start()
                     self.app.audio.recover()
                 }
             }
         })
+    }
+
+    /// beim spazieren: startet jemand musik, mischen wir uns drüber statt stumm zu werden.
+    /// bei anruf oder anderen modi: pause
+    private func handleInterruption() {
+        let inCall = CXCallObserver().calls.contains { !$0.hasEnded }
+        guard kind == .walk, !paused, !musicMode, !inCall else {
+            pauseForSafety()
+            return
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard let self, self.mode != nil else { return }
+            self.app.pocket.disableRemote()
+            self.app.audio.setAmbience(nil)
+            self.app.audio.start(mixWithOthers: true)
+            self.app.audio.recover()
+            if self.app.audio.isRunning {
+                self.musicMode = true
+                Haptics.tick(0.5)
+            } else {
+                self.pauseForSafety()
+            }
+        }
     }
 
     private func label(_ i: PocketInput) -> String {

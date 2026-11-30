@@ -56,6 +56,13 @@ struct PlayView: View {
                 .font(.system(size: 24, weight: .black, design: .rounded))
                 .tracking(4)
             Spacer()
+            if session.musicMode {
+                Image(systemName: "music.note")
+                    .font(.caption.weight(.bold))
+                    .padding(8)
+                    .glassEffect(.regular, in: .circle)
+                    .accessibilityLabel("Musik läuft mit")
+            }
             Pill(text: session.paused ? "PAUSE" : "LÄUFT", tint: session.paused ? .orange : .mint)
         }
     }

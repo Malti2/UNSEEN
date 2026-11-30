@@ -95,11 +95,16 @@ final class SpatialAudioEngine {
 
     // MARK: lifecycle
 
-    func start() {
+    /// true = eigene musik läuft mit (mixable). dann sind wir NICHT now-playing-app,
+    /// die airpod-tasten steuern die musik
+    private(set) var mixWithOthers = false
+
+    func start(mixWithOthers mix: Bool? = nil) {
+        if let mix { mixWithOthers = mix }
         let s = AVAudioSession.sharedInstance()
         do {
             // nicht mixable -> wir werden now-playing-app -> AirPods-tasten kommen bei uns an
-            try s.setCategory(.playback, mode: .default, options: [])
+            try s.setCategory(.playback, mode: .default, options: mixWithOthers ? [.mixWithOthers] : [])
             try s.setActive(true)
         } catch {
             print("[audio] session:", error)
@@ -135,6 +140,7 @@ final class SpatialAudioEngine {
         setAmbience(nil)
         muted = false
         ducked = false
+        mixWithOthers = false
         engine.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

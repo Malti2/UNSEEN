@@ -143,3 +143,27 @@ final class RouteShaperTests: XCTestCase {
         XCTAssertTrue(RouteShaper.turnCues(line).isEmpty)
     }
 }
+
+final class MelodyWalkerTests: XCTestCase {
+    func testStaysInRangeHasRestsAndVaries() {
+        var w = MelodyWalker(noteCount: 10, seed: 42)
+        var notes: [Int] = []
+        var rests = 0
+        for _ in 0..<400 {
+            let s = w.next()
+            if let n = s.note { notes.append(n) } else { rests += 1 }
+            XCTAssertGreaterThan(s.gap, 0)
+        }
+        XCTAssertTrue(notes.allSatisfy { (0..<10).contains($0) })
+        XCTAssertGreaterThan(rests, 20)
+        XCTAssertGreaterThanOrEqual(Set(notes).count, 7, "soll den tonraum nutzen")
+        // keine sprünge größer als 3 (schritte max 2 + mitte-zug 1)
+        for (a, b) in zip(notes, notes.dropFirst()) { XCTAssertLessThanOrEqual(abs(a - b), 3) }
+    }
+
+    func testSeedsDiffer() {
+        var a = MelodyWalker(seed: 1), b = MelodyWalker(seed: 2)
+        let sa = (0..<30).map { _ in a.next() }, sb = (0..<30).map { _ in b.next() }
+        XCTAssertNotEqual(sa, sb)
+    }
+}

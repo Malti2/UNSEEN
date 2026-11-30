@@ -21,7 +21,9 @@ final class SoundBank {
     let beacon: AVAudioPCMBuffer      // weicher leit-klang (spazieren)
     let softError: AVAudioPCMBuffer   // weicher fehlerton, wird räumlich gespielt
     let onTrack: AVAudioPCMBuffer
-    let beaconNotes: [AVAudioPCMBuffer]   // D-dur pentatonik, der leit-klang spielt ne kleine melodie
+    /// leit-klang: 4 tonarten x 10 töne (pentatonik über 2 oktaven), jede tonart mit eigener klangfarbe.
+    /// nach jeder abzweigung wechselt die tonart -> jeder abschnitt klingt anders
+    let beaconKeys: [[AVAudioPCMBuffer]]
     let turnCue: AVAudioPCMBuffer         // doppel-zupfer aus der ecke
     let milestone: AVAudioPCMBuffer
     let walkStart: AVAudioPCMBuffer
@@ -47,7 +49,14 @@ final class SoundBank {
         beacon = s.softPluck(587.33)
         softError = s.softError()
         onTrack = s.softRise()
-        beaconNotes = [587.33, 659.25, 739.99, 880.0, 987.77].map { s.softPluck($0) }
+        let ratios: [Double] = [1, 9.0 / 8, 5.0 / 4, 3.0 / 2, 5.0 / 3]
+        let scale = { (root: Double) -> [Double] in ratios.map { $0 * root } + ratios.map { $0 * root * 2 } }
+        beaconKeys = [
+            scale(293.66).map { s.softPluck($0) },   // D, zupfen
+            scale(329.63).map { s.softBell($0) },    // E, glocke
+            scale(261.63).map { s.marimba($0) },     // C, marimba
+            scale(349.23).map { s.softPluck($0) },   // F, zupfen
+        ]
         turnCue = s.doublePluck(1174.66)
         milestone = s.arpeggio([587.33, 739.99, 880.0], step: 0.11, decay: 3, length: 1.4)
         walkStart = s.arpeggio([440, 587.33, 739.99, 880.0], step: 0.09, decay: 3.5, length: 1.3)
@@ -271,6 +280,26 @@ struct Synth {
             lp += 0.03 * (nz.next() - lp)
             let tone = sin(Synth.twoPi * f * d) + 0.3 * sin(Synth.twoPi * f * 2 * d)
             return att * exp(-d * 6) * (tone + lp * 1.5)
+        }
+    }
+
+    /// weiche glocke mit leicht schiefem oberton
+    func softBell(_ f: Double) -> AVAudioPCMBuffer {
+        var nz = Noise(seed: UInt64(f * 13))
+        return render(0.9, peak: 0.5, fade: 0.003) { t in
+            let att = min(1, t / 0.005)
+            let tone = sin(Synth.twoPi * f * t) + 0.45 * exp(-t * 5) * sin(Synth.twoPi * f * 2.76 * t)
+            return att * exp(-t * 3.2) * tone + nz.next() * exp(-t * 150) * 0.12
+        }
+    }
+
+    /// holzig, kurz
+    func marimba(_ f: Double) -> AVAudioPCMBuffer {
+        var nz = Noise(seed: UInt64(f * 29))
+        return render(0.6, peak: 0.55, fade: 0.003) { t in
+            let att = min(1, t / 0.004)
+            let tone = sin(Synth.twoPi * f * t) + 0.3 * exp(-t * 14) * sin(Synth.twoPi * f * 4 * t)
+            return att * exp(-t * 6.5) * tone + nz.next() * exp(-t * 180) * 0.15
         }
     }
 

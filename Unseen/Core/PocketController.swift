@@ -26,8 +26,10 @@ final class PocketController {
     private var knock = KnockDetector()
     private var lastTap: TimeInterval = 0
 
-    func activate(title: String, knockEnabled: Bool, knockThreshold: Double) {
+    func activate(title: String, remote: Bool = true, knockEnabled: Bool, knockThreshold: Double) {
         deactivate()
+        if knockEnabled { startKnock(threshold: knockThreshold) }
+        guard remote else { return }
         let c = MPRemoteCommandCenter.shared()
         add(c.togglePlayPauseCommand, .tap)
         add(c.playCommand, .tap)
@@ -38,7 +40,13 @@ final class PocketController {
         c.skipBackwardCommand.isEnabled = false
         c.changePlaybackPositionCommand.isEnabled = false
         setNowPlaying(title: title)
-        if knockEnabled { startKnock(threshold: knockThreshold) }
+    }
+
+    /// musik-modus: airpod-tasten an die musik-app abgeben, klopfen bleibt
+    func disableRemote() {
+        for (cmd, token) in targets { cmd.removeTarget(token) }
+        targets.removeAll()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
     func deactivate() {
